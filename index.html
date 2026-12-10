@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Basic Statistic Lab — HTML5, CSS3, JS &amp; Python</title>
+  <link rel="stylesheet" href="./css/base.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <span class="brand-title">Basic Statistic Lab</span>
+        <span class="brand-sub">JS + Pyodide (Python)</span>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Navigasi utama">
+        <a href="#data" data-route-link="data" class="nav-link">1. Data &amp; CSV</a>
+        <a href="#descriptive" data-route-link="descriptive" class="nav-link">2. Deskriptif &amp; Transformasi</a>
+        <a href="#correlation" data-route-link="correlation" class="nav-link">3. Korelasi &amp; Bayes</a>
+      </nav>
+
+      <div id="runtime-status" class="status-badge" data-state="loading">
+        Menyiapkan runtime...
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+  <!-- VIEW 1: INPUT & PEMBERSIHAN DATA -->
+    <section id="view-data" class="view-panel is-active">
+      <div class="card">
+        <h2>Input Dataset (.CSV atau Manual)</h2>
+        <p class="muted">
+          Unggah file CSV (seperti <code>Automobile_data.csv</code>) atau masukkan deret angka dipisah koma/spasi. Nilai kosong atau <code>?</code> dibersihkan otomatis saat perhitungan.
+        </p>
+
+        <div class="capacity-grid" aria-label="Panduan kapasitas data">
+          <div class="capacity-item">
+            <span class="capacity-label">Minimal Data</span>
+            <strong class="capacity-value">1.000 Baris</strong>
+            <span class="capacity-desc">Rekomendasi awal dataset latihan agar pola sebaran &amp; korelasi mulai terlihat.</span>
+          </div>
+          <div class="capacity-item is-optimal">
+            <span class="capacity-label">Kapasitas Optimal</span>
+            <strong class="capacity-value">5.000 Baris</strong>
+            <span class="capacity-desc">Titik nyaman untuk eksplorasi fitur, transformasi, dan plot tanpa jeda terasa.</span>
+          </div>
+          <div class="capacity-item">
+            <span class="capacity-label">Batas Maksimal</span>
+            <strong class="capacity-value">10.000 Baris</strong>
+            <span class="capacity-desc">Batas aman anjuran belajar agar komputasi Python di browser tetap mulus.</span>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field-group">
+            <label for="csv-file-input">Unggah File CSV</label>
+            <input id="csv-file-input" type="file" accept=".csv,text/csv" />
+          </div>
+
+          <div class="field-group">
+            <label for="manual-data-input">Input Manual (angka dipisah koma/spasi)</label>
+            <div class="inline-row">
+              <input
+                id="manual-data-input"
+                type="text"
+                placeholder="Contoh: 120, 135, ?, 142, 128, 150"
+              />
+              <button id="parse-manual-btn" type="button" class="btn btn-secondary">
+                Muat Data
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="dataset-summary" class="summary-bar">
+          Belum ada dataset dimuat.
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: STATISTIKA DESKRIPTIF, HISTOGRAM & TRANSFORMASI -->
+    <section id="view-descriptive" class="view-panel" hidden>
+      <div class="card">
+        <h2>Statistika Deskriptif &amp; Histogram</h2>
+        <p class="muted">Menampilkan pemusatan, wilayah (range), ragam/simpangan baku contoh (n - 1) maupun populasi (N), serta histogram frekuensi.</p>
+
+        <div class="controls-bar">
+          <div class="field-group">
+            <label for="desc-col-select">Pilih Kolom</label>
+            <select id="desc-col-select">
+              <option value="">-- Muat data dulu --</option>
+            </select>
+          </div>
+          <button id="run-desc-btn" type="button" class="btn btn-primary">
+            Hitung Deskriptif
+          </button>
+        </div>
+
+        <div class="grid-2 desc-grid">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Metrik</th>
+                  <th>Nilai</th>
+                </tr>
+              </thead>
+              <tbody id="desc-result-body">
+                <tr>
+                  <td colspan="2" class="muted">Belum ada hasil perhitungan.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="canvas-box">
+            <canvas id="histogram-canvas" width="500" height="320"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card section-gap">
+        <h3>Transformasi Data (Centering, Standarisasi &amp; Min-Max Scaling)</h3>
+        <p class="muted">Ubah skala kolom terpilih menjadi centering (x - mean), standarisasi Z-score ((x - mean) / stdev), atau min-max scaling [0, 1].</p>
+
+        <div class="controls-bar">
+          <div class="field-group">
+            <label for="transform-method-select">Metode Transformasi</label>
+            <select id="transform-method-select">
+              <option value="centering">Centering (x - rata-rata)</option>
+              <option value="standardization">Standarisasi Z-Score ((x - rata-rata) / stdev)</option>
+              <option value="minmax">Min-Max Scaling [0, 1]</option>
+            </select>
+          </div>
+
+          <button id="run-transform-btn" type="button" class="btn btn-secondary">
+            Terapkan Transformasi
+          </button>
+          <button id="copy-transform-btn" type="button" class="btn btn-outline">
+            Salin Hasil
+          </button>
+        </div>
+
+        <div id="transform-output" class="result-box">
+          <span class="muted">Hasil transformasi akan muncul di sini.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 3: KORELASI PEARSON, SCATTER PLOT & BAYESIAN -->
+    <section id="view-correlation" class="view-panel" hidden>
+      <div class="card">
+        <h2>Korelasi Pearson &amp; Scatter Plot</h2>
+        <p class="muted">Bandingkan variabel independen (X) terhadap variabel dependen (Y), misalnya <code>engine-size</code> vs <code>price</code>.</p>
+
+        <div class="controls-bar">
+          <div class="field-group">
+            <label for="x-col-select">Variabel Independen (X)</label>
+            <select id="x-col-select">
+              <option value="">-- Muat data dulu --</option>
+            </select>
+          </div>
+
+          <div class="field-group">
+            <label for="y-col-select">Variabel Dependen (Y)</label>
+            <select id="y-col-select">
+              <option value="">-- Muat data dulu --</option>
+            </select>
+          </div>
+
+          <button id="run-corr-btn" type="button" class="btn btn-primary">
+            Analisis Korelasi
+          </button>
+        </div>
+
+        <div class="grid-2 correlation-grid">
+          <div id="corr-summary-box" class="result-box">
+            <p class="muted">Hasil korelasi Pearson, R², dan persamaan regresi akan tampil di sini.</p>
+          </div>
+
+          <div class="canvas-box">
+            <canvas id="scatter-canvas" width="500" height="320"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card section-gap">
+        <h3>Kalkulator Teorema Bayes &amp; Pembaruan Beta-Binomial</h3>
+        <p class="muted">Hitung peluang posterior P(A|B) dari prior, likelihood, dan evidence—serta perbarui keyakinan peluang p dari data sukses/percobaan.</p>
+
+        <div class="grid-2">
+          <div class="sub-card">
+            <h4>1. Teorema Bayes: P(A|B)</h4>
+            <div class="form-grid-3">
+              <div class="field-group">
+                <label for="bayes-prior">Prior P(A)</label>
+                <input id="bayes-prior" type="number" step="0.01" min="0" max="1" value="0.2" />
+              </div>
+              <div class="field-group">
+                <label for="bayes-likelihood">Likelihood P(B|A)</label>
+                <input id="bayes-likelihood" type="number" step="0.01" min="0" max="1" value="0.8" />
+              </div>
+              <div class="field-group">
+                <label for="bayes-evidence">Evidence P(B)</label>
+                <input id="bayes-evidence" type="number" step="0.01" min="0.0001" max="1" value="0.3" />
+              </div>
+            </div>
+            <button id="run-bayes-btn" type="button" class="btn btn-secondary">
+              Hitung Posterior P(A|B)
+            </button>
+            <div id="bayes-result-box" class="result-box compact-box">
+              <span class="muted">Posterior P(A|B) akan tampil di sini.</span>
+            </div>
+          </div>
+
+          <div class="sub-card">
+            <h4>2. Pembaruan Prior Beta-Binomial</h4>
+            <div class="form-grid-2">
+              <div class="field-group">
+                <label for="beta-alpha">Prior Alpha (α)</label>
+                <input id="beta-alpha" type="number" step="0.5" min="0.1" value="5" />
+              </div>
+              <div class="field-group">
+                <label for="beta-beta">Prior Beta (β)</label>
+                <input id="beta-beta" type="number" step="0.5" min="0.1" value="5" />
+              </div>
+              <div class="field-group">
+                <label for="binom-success">Jumlah Sukses (k)</label>
+                <input id="binom-success" type="number" step="1" min="0" value="1" />
+              </div>
+              <div class="field-group">
+                <label for="binom-trials">Jumlah Percobaan (n)</label>
+                <input id="binom-trials" type="number" step="1" min="1" value="5" />
+              </div>
+            </div>
+            <button id="run-beta-btn" type="button" class="btn btn-secondary">
+              Perbarui Posterior p
+            </button>
+            <div id="beta-result-box" class="result-box compact-box">
+              <span class="muted">Posterior Beta(α', β') &amp; estimasi p akan tampil di sini.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
