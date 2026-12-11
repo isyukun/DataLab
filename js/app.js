@@ -1,11 +1,18 @@
 import { Router } from "./router.js";
 import { PyodideBridge } from "./pyodide-bridge.js";
+import {
+  parseCSVText,
+  parseManualValues,
+  loadSampleCSV,
+  buildLocalColumnSummary,
+} from "./data-io.js";
 
 const state = {
   headers: [],
   rows: [],
   columns: {},
   lastTransformedValues: null,
+  lastTransformMeta: null,
 };
 
 const bridge = new PyodideBridge();
@@ -15,22 +22,29 @@ const els = {
   csvInput: document.getElementById("csv-file-input"),
   manualInput: document.getElementById("manual-data-input"),
   parseManualBtn: document.getElementById("parse-manual-btn"),
+  loadOutlierPresetBtn: document.getElementById("load-outlier-preset-btn"),
   datasetSummary: document.getElementById("dataset-summary"),
+  columnProfileBox: document.getElementById("column-profile-box"),
+  sampleSelect: document.getElementById("sample-dataset-select"),
+  loadSampleBtn: document.getElementById("load-sample-btn"),
 
   descColSelect: document.getElementById("desc-col-select"),
   runDescBtn: document.getElementById("run-desc-btn"),
   descResultBody: document.getElementById("desc-result-body"),
+  descGuideBox: document.getElementById("desc-guide-box"),
   histogramCanvas: document.getElementById("histogram-canvas"),
 
   transformMethodSelect: document.getElementById("transform-method-select"),
   runTransformBtn: document.getElementById("run-transform-btn"),
   copyTransformBtn: document.getElementById("copy-transform-btn"),
+  downloadTransformBtn: document.getElementById("download-transform-btn"),
   transformOutput: document.getElementById("transform-output"),
 
   xColSelect: document.getElementById("x-col-select"),
   yColSelect: document.getElementById("y-col-select"),
   runCorrBtn: document.getElementById("run-corr-btn"),
   corrSummaryBox: document.getElementById("corr-summary-box"),
+  corrGuideBox: document.getElementById("corr-guide-box"),
   scatterCanvas: document.getElementById("scatter-canvas"),
 
   bayesPrior: document.getElementById("bayes-prior"),
@@ -53,59 +67,150 @@ function setStatus(msg, isError = false) {
   els.statusBadge.dataset.state = isError ? "error" : "ready";
 }
 
-function parseCSVText(text) {
-  const lines = text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0);
+function isLikelyIdColumn(colName) {
+  return /^(id|index|ean|internal[_\s-]?id|code|kode)$/i.test(String(colName || "").trim());
+}
 
-  if (lines.length < 2) {
-    throw new Error("CSV minimal harus memiliki baris header dan 1 baris data.");
+function renderColumnProfiles(profiles) {
+  if (!els.columnProfileBox) return;
+  if (!Array.isArray(profiles) || profiles.length === 0) {
+    els.columnProfileBox.innerHTML = `<span class="muted">Profil kualitas kolom akan muncul setelah data dimuat.</span>`;
+    return;
   }
 
-  const delimiter = lines[0].includes(";") && !lines[0].includes(",") ? ";" : ",";
-  const splitRow = (rowLine) =>
-    rowLine.split(delimiter).map((cell) => cell.trim().replace(/^"|"$/g, ""));
+  const items = profiles
+    .slice(0, 12)
+    .map(
+      (p) =>
+        `<li><code>${p.column}</code> · <strong>${p.type}</strong> (num: ${p.numeric}, kat: ${p.categorical}, miss: ${p.missing})</li>`
+    )
+    .join("");
 
-  const headers = splitRow(lines[0]);
-  const dataRows = lines.slice(1).map(splitRow);
+  const extra = profiles.length > 12 ? `<p class="muted">+ ${profiles.length - 12} kolom lainnya</p>` : "";
+  els.columnProfileBox.innerHTML = `<strong>Ringkasan Kolom:</strong><ul class="profile-list">${items}</ul>${extra}`;
+}
 
-  const columns = {};
-  headers.forEach((header, colIdx) => {
-    columns[header] = dataRows.map((r) => (r[colIdx] !== undefined ? r[colIdx] : ""));
-  });
-
+async function applyLoadedDataset({ headers, dataRows, columns }, sourceLabel) {
   state.headers = headers;
   state.rows = dataRows;
   state.columns = columns;
+  state.lastTransformedValues = null;
+  state.lastTransformMeta = null;
 
-  populateColumnSelects(headers);
+  const localSummary = buildLocalColumnSummary(headers, columns);
+  populateColumnSelects(headers, localSummary);
+
   if (els.datasetSummary) {
-    els.datasetSummary.textContent = `${headers.length} kolom · ${dataRows.length} baris dimuat (${headers.join(", ")})`;
+    els.datasetSummary.textContent = `${headers.length} kolom · ${dataRows.length} baris dimuat dari ${sourceLabel} (${headers.join(", ")})`;
+  }
+
+  renderColumnProfiles(localSummary);
+
+  if (bridge.ready) {
+    try {
+      const pySummary = await bridge.runDatasetSummary(headers, columns);
+      if (Array.isArray(pySummary.profiles)) {
+        renderColumnProfiles(pySummary.profiles);
+        populateColumnSelects(headers, pySummary.profiles);
+      }
+    } catch {
+      // Tetap gunakan ringkasan lokal bila gagal
+    }
   }
 }
 
-function populateColumnSelects(headers) {
-  const selects = [els.descColSelect, els.xColSelect, els.yColSelect].filter(Boolean);
-  selects.forEach((select) => {
-    select.innerHTML = "";
-    headers.forEach((h) => {
-      const opt = document.createElement("option");
-      opt.value = h;
-      opt.textContent = h;
-      select.appendChild(opt);
-    });
+function fillColumnSelect(selectEl, candidates, preferredNames, emptyLabel) {
+  if (!selectEl) return;
+  selectEl.innerHTML = "";
+
+  if (!candidates.length) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = emptyLabel;
+    selectEl.appendChild(opt);
+    return;
+  }
+
+  candidates.forEach((prof) => {
+    const opt = document.createElement("option");
+    opt.value = prof.column;
+    opt.textContent = `${prof.column} (${prof.type} · ${prof.numeric} angka)`;
+    selectEl.appendChild(opt);
   });
 
-  if (headers.includes("engine-size") && els.xColSelect) {
-    els.xColSelect.value = "engine-size";
+  const availableCols = candidates.map((p) => p.column);
+  const chosen = preferredNames.find((name) => availableCols.includes(name));
+  if (chosen) {
+    selectEl.value = chosen;
   }
-  if (headers.includes("price") && els.yColSelect) {
-    els.yColSelect.value = "price";
+}
+
+function populateColumnSelects(headers, profiles = []) {
+  const summaryList =
+    Array.isArray(profiles) && profiles.length
+      ? profiles
+      : buildLocalColumnSummary(headers, state.columns);
+
+  const usableNumeric = summaryList.filter(
+    (p) => (p.type === "numeric" || p.type === "mixed") && p.numeric >= 1
+  );
+  const usableForCorr = summaryList.filter(
+    (p) => (p.type === "numeric" || p.type === "mixed") && p.numeric >= 2
+  );
+
+  fillColumnSelect(
+    els.descColSelect,
+    usableNumeric,
+    ["price", "Price", "Rating", "skor_ujian", "jam_belajar", "Stock"],
+    "-- Tidak ada kolom numerik/campuran --"
+  );
+
+  fillColumnSelect(
+    els.xColSelect,
+    usableForCorr,
+    ["engine-size", "Stock", "jam_belajar", "Index"],
+    "-- Butuh ≥ 2 kolom numerik/campuran --"
+  );
+
+  fillColumnSelect(
+    els.yColSelect,
+    usableForCorr,
+    ["price", "Price", "Rating", "skor_ujian"],
+    "-- Butuh ≥ 2 kolom numerik/campuran --"
+  );
+
+  if (
+    usableForCorr.length >= 2 &&
+    els.xColSelect &&
+    els.yColSelect &&
+    els.xColSelect.value === els.yColSelect.value
+  ) {
+    const alt = usableForCorr.find((p) => p.column !== els.xColSelect.value);
+    if (alt) els.yColSelect.value = alt.column;
   }
-  if (headers.includes("price") && els.descColSelect) {
-    els.descColSelect.value = "price";
-  }
+}
+
+function renderDescriptiveGuide(colName, res) {
+  if (!els.descGuideBox) return;
+  const skewHint =
+    res.mean > res.median
+      ? "Rata-rata lebih besar dari median (cenderung condong ke kanan / positif)."
+      : res.mean < res.median
+      ? "Rata-rata lebih kecil dari median (cenderung condong ke kiri / negatif)."
+      : "Rata-rata dan median berdekatan/seimbang.";
+
+  const outlierHint =
+    res.outlier_count > 0
+      ? `Terdeteksi ${res.outlier_count} outlier berdasarkan 1.5×IQR—bandingkan median & IQR dengan mean & simpangan baku.`
+      : "Tidak ada outlier ekstrem menurut aturan 1.5×IQR.";
+
+  const idNote = isLikelyIdColumn(colName)
+    ? ` Catatan belajar: kolom "${colName}" tampak seperti ID/kode, jadi angka statistiknya lebih tepat dibaca sebagai latihan distribusi daripada ukuran substansial.`
+    : "";
+
+  els.descGuideBox.innerHTML = `
+    <strong>Catatan Baca Hasil (${colName}):</strong> ${skewHint} ${outlierHint} Gunakan pembagi <code>n - 1</code> untuk sampel dan <code>N</code> untuk populasi.${idNote}
+  `;
 }
 
 function renderDescriptiveTable(colName, res) {
@@ -113,6 +218,10 @@ function renderDescriptiveTable(colName, res) {
   const modeText = Array.isArray(res.mode) ? res.mode.join(", ") : res.mode;
   const popVar = res.pop_variance ?? res.variance;
   const popStd = res.pop_stdev ?? res.stdev;
+  const outlierText =
+    res.outlier_count !== undefined
+      ? `${res.outlier_count}${Array.isArray(res.outliers_preview) && res.outliers_preview.length ? ` (${res.outliers_preview.join(", ")})` : ""}`
+      : "-";
 
   const rows = [
     ["Variabel", colName],
@@ -124,6 +233,7 @@ function renderDescriptiveTable(colName, res) {
     ["Wilayah (Range)", res.range],
     ["Kuartil 1 (Q1) / Kuartil 3 (Q3)", `${res.q1} / ${res.q3}`],
     ["IQR", res.iqr],
+    ["Outlier (1.5×IQR)", outlierText],
     ["Ragam / Varians Contoh (s², n-1)", res.variance],
     ["Simpangan Baku Contoh (s, n-1)", res.stdev],
     ["Ragam / Varians Populasi (σ², N)", popVar],
@@ -133,6 +243,21 @@ function renderDescriptiveTable(colName, res) {
   els.descResultBody.innerHTML = rows
     .map(([label, val]) => `<tr><td>${label}</td><td><strong>${val}</strong></td></tr>`)
     .join("");
+
+  renderDescriptiveGuide(colName, res);
+}
+
+function renderCorrelationGuide(xCol, yCol, res) {
+  if (!els.corrGuideBox) return;
+  const r2Pct = (Number(res.r_squared || 0) * 100).toFixed(2);
+  const idWarning =
+    isLikelyIdColumn(xCol) || isLikelyIdColumn(yCol)
+      ? " Perhatikan: salah satu variabel terlihat seperti ID/kode—korelasi angka belum tentu bermakna secara domain."
+      : "";
+
+  els.corrGuideBox.innerHTML = `
+    <strong>Panduan Interpretasi:</strong> Nilai <code>r = ${res.pearson_r}</code> menunjukkan korelasi <strong>${res.strength.toLowerCase()}</strong> dan <strong>${res.direction.toLowerCase()}</strong>. Sekitar <strong>${r2Pct}%</strong> variasi pada <code>${yCol}</code> berkaitan secara linear dengan <code>${xCol}</code> (korelasi bukan berarti sebab-akibat).${idWarning}
+  `;
 }
 
 function drawHistogram(canvas, values, colLabel) {
@@ -163,7 +288,6 @@ function drawHistogram(canvas, values, colLabel) {
   const plotH = h - pad.top - pad.bottom;
   const barSlotW = plotW / binsCount;
 
-  // Sumbu
   ctx.strokeStyle = "#94a3b8";
   ctx.lineWidth = 1;
   ctx.beginPath();
@@ -172,7 +296,6 @@ function drawHistogram(canvas, values, colLabel) {
   ctx.lineTo(w - pad.right, h - pad.bottom);
   ctx.stroke();
 
-  // Batang histogram
   counts.forEach((c, i) => {
     const barH = (c / maxCount) * plotH;
     const x = pad.left + i * barSlotW + 3;
@@ -256,31 +379,71 @@ function drawScatterPlot(canvas, points, trendline, xLabel, yLabel) {
   ctx.restore();
 }
 
+function downloadTransformedCSV() {
+  if (!state.lastTransformedValues || !state.lastTransformedValues.length) {
+    setStatus("Belum ada hasil transformasi untuk diunduh.", true);
+    return;
+  }
+  const col = state.lastTransformMeta?.column || "nilai";
+  const method = state.lastTransformMeta?.method || "transformed";
+  const header = `${col}_${method}`;
+  const csvContent = `${header}\n${state.lastTransformedValues.join("\n")}\n`;
+  const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${header}.csv`;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+  setStatus(`File "${header}.csv" berhasil diunduh.`);
+}
+
 function bindEvents() {
   els.csvInput?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
       const text = await file.text();
-      parseCSVText(text);
+      const parsed = parseCSVText(text);
+      await applyLoadedDataset(parsed, `file "${file.name}"`);
       setStatus(`File "${file.name}" siap dianalisis.`);
     } catch (err) {
       setStatus(err.message, true);
     }
   });
 
-  els.parseManualBtn?.addEventListener("click", () => {
+  els.loadSampleBtn?.addEventListener("click", async () => {
+    const samplePath = els.sampleSelect?.value || "./data/products-100.csv";
     try {
-      const raw = (els.manualInput?.value || "").trim();
-      if (!raw) throw new Error("Masukkan data terlebih dahulu.");
-      const values = raw.split(/[\s,;]+/).filter(Boolean);
-      state.headers = ["Data Input"];
-      state.rows = values.map((v) => [v]);
-      state.columns = { "Data Input": values };
-      populateColumnSelects(state.headers);
-      if (els.datasetSummary) {
-        els.datasetSummary.textContent = `1 kolom · ${values.length} nilai manual dimuat`;
-      }
+      setStatus(`Memuat sampel ${samplePath}...`);
+      const parsed = await loadSampleCSV(samplePath);
+      await applyLoadedDataset(parsed, `sampel ${samplePath}`);
+      setStatus(`Sampel "${samplePath}" siap dianalisis.`);
+    } catch (err) {
+      setStatus(err.message, true);
+    }
+  });
+
+  els.loadOutlierPresetBtn?.addEventListener("click", async () => {
+    const presetText = "12, 14, 15, 13, 16, 14, 15, 13, 17, 14, 85, 92";
+    if (els.manualInput) els.manualInput.value = presetText;
+    const values = presetText.split(/[\s,;]+/).filter(Boolean);
+    const parsed = {
+      headers: ["Latihan_Outlier"],
+      dataRows: values.map((v) => [v]),
+      columns: { Latihan_Outlier: values },
+    };
+    await applyLoadedDataset(parsed, "skenario latihan outlier");
+    setStatus("Skenario latihan outlier dimuat. Coba buka Tab 2.");
+  });
+
+  els.parseManualBtn?.addEventListener("click", async () => {
+    try {
+      const parsed = parseManualValues(els.manualInput?.value || "");
+      await applyLoadedDataset(parsed, "input manual");
       setStatus("Data manual siap dihitung.");
     } catch (err) {
       setStatus(err.message, true);
@@ -315,6 +478,7 @@ function bindEvents() {
       setStatus("Menerapkan transformasi data di Python...");
       const res = await bridge.runTransform(state.columns[col], method);
       state.lastTransformedValues = res.transformed_data || [];
+      state.lastTransformMeta = { column: col, method };
       const preview = state.lastTransformedValues.slice(0, 15).join(", ");
       const extra =
         state.lastTransformedValues.length > 15
@@ -346,6 +510,10 @@ function bindEvents() {
     }
   });
 
+  els.downloadTransformBtn?.addEventListener("click", () => {
+    downloadTransformedCSV();
+  });
+
   els.runCorrBtn?.addEventListener("click", async () => {
     const xCol = els.xColSelect?.value;
     const yCol = els.yColSelect?.value;
@@ -366,6 +534,7 @@ function bindEvents() {
         `;
       }
 
+      renderCorrelationGuide(xCol, yCol, res);
       drawScatterPlot(els.scatterCanvas, res.scatter_points, res.trendline, xCol, yCol);
       setStatus(`Korelasi ${xCol} vs ${yCol} selesai.`);
     } catch (err) {
@@ -419,45 +588,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
   router.init();
   bindEvents();
-
-  function initScreenProtection() {
-    const shield = document.getElementById("focus-shield");
-
-    // Blokir klik kanan pada halaman & canvas grafik
-    document.addEventListener("contextmenu", (e) => e.preventDefault());
-
-    // Blokir tombol PrintScreen, Ctrl+P, Ctrl+S, dan shortcut screenshot umum
-    document.addEventListener("keydown", async (e) => {
-      const key = e.key.toLowerCase();
-      const isBlockedCombo =
-        e.key === "PrintScreen" ||
-        ((e.ctrlKey || e.metaKey) && (key === "p" || key === "s" || key === "u")) ||
-        ((e.ctrlKey || e.metaKey) && e.shiftKey && (key === "s" || key === "i"));
-
-      if (isBlockedCombo) {
-        e.preventDefault();
-        if (e.key === "PrintScreen" && navigator.clipboard?.writeText) {
-          try {
-            await navigator.clipboard.writeText("Screenshot dinonaktifkan — Mode Belajar.");
-          } catch {}
-        }
-        setStatus("Tangkapan layar & cetak halaman dinonaktifkan (Mode Belajar).", true);
-      }
-    });
-
-    // Sensor halaman saat jendela kehilangan fokus (misal saat membuka Snipping Tool)
-    window.addEventListener("blur", () => {
-      if (shield) shield.hidden = false;
-    });
-
-    window.addEventListener("focus", () => {
-      if (shield) shield.hidden = true;
-    });
-
-    shield?.addEventListener("click", () => {
-      shield.hidden = true;
-    });
-  }
 
   try {
     await bridge.init(setStatus);

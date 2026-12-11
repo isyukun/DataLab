@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Basic Statistic Lab — HTML5, CSS3, JS &amp; Python</title>
+  <title>DataLab — HTML5, CSS3, JS &amp; Python</title>
   <link rel="stylesheet" href="./css/base.css" />
   <link rel="stylesheet" href="./css/components.css" />
 </head>
@@ -11,8 +11,8 @@
   <header class="site-header">
     <div class="container header-inner">
       <div class="brand">
-        <span class="brand-title">Basic Statistic Lab</span>
-        <span class="brand-sub">JS + Pyodide (Python)</span>
+        <span class="brand-title">DataLab</span>
+        <span class="brand-sub">JS + Pyodide (Python) · Eks-Basic Statistic Lab</span>
       </div>
 
       <nav class="nav-tabs" aria-label="Navigasi utama">
@@ -28,12 +28,36 @@
   </header>
 
   <main class="container main-content">
-  <!-- VIEW 1: INPUT & PEMBERSIHAN DATA -->
-    <section id="view-data" class="view-panel is-active">
+    <section class="card learning-strip" aria-label="Alur belajar DataLab">
+      <div class="learning-step">
+        <span class="step-badge">Langkah 1</span>
+        <div>
+          <strong>Kenali &amp; Bersihkan Data</strong>
+          <p class="muted">Muat CSV/sampel, cek tipe kolom, dan biarkan nilai kosong atau <code>?</code> ditangani otomatis.</p>
+        </div>
+      </div>
+      <div class="learning-step">
+        <span class="step-badge">Langkah 2</span>
+        <div>
+          <strong>Lihat Sebaran &amp; Skala</strong>
+          <p class="muted">Bandingkan pemusatan, IQR/outlier, histogram, dan transformasi skala data.</p>
+        </div>
+      </div>
+      <div class="learning-step">
+        <span class="step-badge">Langkah 3</span>
+        <div>
+          <strong>Uji Hubungan &amp; Peluang</strong>
+          <p class="muted">Amati arah korelasi/regresi serta pembaruan keyakinan lewat Bayes &amp; Beta-Binomial.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 1: INPUT, SAMPEL & PEMBERSIHAN DATA -->
+    <section id="view-data" class="view-panel is-active section-gap">
       <div class="card">
-        <h2>Input Dataset (.CSV atau Manual)</h2>
+        <h2>Input Dataset (.CSV, Sampel, atau Manual)</h2>
         <p class="muted">
-          Unggah file CSV (seperti <code>Automobile_data.csv</code>) atau masukkan deret angka dipisah koma/spasi. Nilai kosong atau <code>?</code> dibersihkan otomatis saat perhitungan.
+          Unggah file CSV (seperti <code>Automobile_data.csv</code>), muat dataset sampel ringan, atau masukkan deret angka dipisah koma/spasi. Nilai kosong atau <code>?</code> dibersihkan otomatis saat perhitungan.
         </p>
 
         <div class="capacity-grid" aria-label="Panduan kapasitas data">
@@ -61,31 +85,52 @@
           </div>
 
           <div class="field-group">
-            <label for="manual-data-input">Input Manual (angka dipisah koma/spasi)</label>
+            <label for="sample-dataset-select">Muat Dataset Sampel (Folder <code>data/</code>)</label>
             <div class="inline-row">
-              <input
-                id="manual-data-input"
-                type="text"
-                placeholder="Contoh: 120, 135, ?, 142, 128, 150"
-              />
-              <button id="parse-manual-btn" type="button" class="btn btn-secondary">
-                Muat Data
+              <select id="sample-dataset-select">
+                <option value="./data/products-100.csv">products-100.csv (Produk &amp; Harga)</option>
+                <option value="./data/customer-reviews-100.csv">customer-reviews-100.csv (Ulasan &amp; Rating)</option>
+                <option value="./data/customers-100.csv">customers-100.csv (Data Pelanggan)</option>
+              </select>
+              <button id="load-sample-btn" type="button" class="btn btn-outline">
+                Muat Sampel
               </button>
             </div>
+          </div>
+        </div>
+
+        <div class="field-group section-gap">
+          <label for="manual-data-input">Input Manual (angka dipisah koma/spasi)</label>
+          <div class="inline-row">
+            <input
+              id="manual-data-input"
+              type="text"
+              placeholder="Contoh: 120, 135, ?, 142, 128, 150"
+            />
+            <button id="parse-manual-btn" type="button" class="btn btn-secondary">
+              Muat Data
+            </button>
+            <button id="load-outlier-preset-btn" type="button" class="btn btn-outline">
+              Latihan Outlier
+            </button>
           </div>
         </div>
 
         <div id="dataset-summary" class="summary-bar">
           Belum ada dataset dimuat.
         </div>
+
+        <div id="column-profile-box" class="result-box compact-box">
+          <span class="muted">Profil kualitas kolom akan muncul setelah data dimuat.</span>
+        </div>
       </div>
     </section>
 
     <!-- VIEW 2: STATISTIKA DESKRIPTIF, HISTOGRAM & TRANSFORMASI -->
-    <section id="view-descriptive" class="view-panel" hidden>
+    <section id="view-descriptive" class="view-panel section-gap" hidden>
       <div class="card">
         <h2>Statistika Deskriptif &amp; Histogram</h2>
-        <p class="muted">Menampilkan pemusatan, wilayah (range), ragam/simpangan baku contoh (n - 1) maupun populasi (N), serta histogram frekuensi.</p>
+        <p class="muted">Menampilkan pemusatan, wilayah (range), deteksi outlier IQR, ragam/simpangan baku contoh (n - 1) maupun populasi (N), serta histogram frekuensi.</p>
 
         <div class="controls-bar">
           <div class="field-group">
@@ -120,6 +165,10 @@
             <canvas id="histogram-canvas" width="500" height="320"></canvas>
           </div>
         </div>
+
+        <div id="desc-guide-box" class="result-box compact-box">
+          <span class="muted">Catatan baca hasil akan tampil setelah perhitungan deskriptif dijalankan.</span>
+        </div>
       </div>
 
       <div class="card section-gap">
@@ -142,6 +191,9 @@
           <button id="copy-transform-btn" type="button" class="btn btn-outline">
             Salin Hasil
           </button>
+          <button id="download-transform-btn" type="button" class="btn btn-outline">
+            Unduh CSV
+          </button>
         </div>
 
         <div id="transform-output" class="result-box">
@@ -151,10 +203,10 @@
     </section>
 
     <!-- VIEW 3: KORELASI PEARSON, SCATTER PLOT & BAYESIAN -->
-    <section id="view-correlation" class="view-panel" hidden>
+    <section id="view-correlation" class="view-panel section-gap" hidden>
       <div class="card">
         <h2>Korelasi Pearson &amp; Scatter Plot</h2>
-        <p class="muted">Bandingkan variabel independen (X) terhadap variabel dependen (Y), misalnya <code>engine-size</code> vs <code>price</code>.</p>
+        <p class="muted">Bandingkan variabel independen (X) terhadap variabel dependen (Y), misalnya <code>engine-size</code> vs <code>price</code> atau <code>Stock</code> vs <code>Price</code>.</p>
 
         <div class="controls-bar">
           <div class="field-group">
@@ -184,6 +236,10 @@
           <div class="canvas-box">
             <canvas id="scatter-canvas" width="500" height="320"></canvas>
           </div>
+        </div>
+
+        <div id="corr-guide-box" class="result-box compact-box">
+          <span class="muted">Panduan interpretasi korelasi dan regresi akan tampil setelah analisis dijalankan.</span>
         </div>
       </div>
 

@@ -16,14 +16,18 @@ export class PyodideBridge {
 
     this.pyodide = await window.loadPyodide();
 
-    onStatus("Memuat modul Python (descriptive.py & inferential.py)...");
-    const [descCode, infCode] = await Promise.all([
+    onStatus("Memuat modul Python (descriptive.py, inferential.py & preprocessing.py)...");
+    const [descCode, infCode, prepCode] = await Promise.all([
       this._fetchText("./python/descriptive.py"),
       this._fetchText("./python/inferential.py"),
+      this._fetchText("./python/preprocessing.py").catch(() => ""),
     ]);
 
     this.pyodide.runPython(descCode);
     this.pyodide.runPython(infCode);
+    if (prepCode) {
+      this.pyodide.runPython(prepCode);
+    }
 
     this.ready = true;
     onStatus("Python siap digunakan.");
@@ -67,6 +71,20 @@ export class PyodideBridge {
       throw new Error(parsed.message);
     }
     return parsed;
+  }
+
+  async runColumnProfile(colName, rawArray) {
+    await this.init();
+    return this._callPythonJson("inspect_column_profile", String(colName), JSON.stringify(rawArray));
+  }
+
+  async runDatasetSummary(headers, columns) {
+    await this.init();
+    return this._callPythonJson(
+      "summarize_dataset_columns",
+      JSON.stringify(headers),
+      JSON.stringify(columns)
+    );
   }
 
   async runDescriptive(rawArray) {
