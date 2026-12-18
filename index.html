@@ -19,10 +19,24 @@
         <a href="#data" data-route-link="data" class="nav-link">1. Data &amp; CSV</a>
         <a href="#descriptive" data-route-link="descriptive" class="nav-link">2. Deskriptif &amp; Transformasi</a>
         <a href="#correlation" data-route-link="correlation" class="nav-link">3. Korelasi &amp; Bayes</a>
+        <a href="#bigdata" data-route-link="bigdata" class="nav-link">4. Simulasi Big Data</a>
       </nav>
 
-      <div id="runtime-status" class="status-badge" data-state="loading">
-        Menyiapkan runtime...
+      <div
+        id="runtime-status"
+        class="status-badge status-progress"
+        data-state="loading"
+        role="status"
+        aria-live="polite"
+        aria-label="Status pemuatan runtime Python"
+      >
+        <div class="runtime-status-row">
+          <span id="runtime-status-text" class="runtime-status-text">Menyiapkan runtime...</span>
+          <span id="runtime-progress-pct" class="runtime-progress-pct">5%</span>
+        </div>
+        <div class="runtime-progress-track" aria-hidden="true">
+          <div id="runtime-progress-fill" class="runtime-progress-fill" style="width: 5%;"></div>
+        </div>
       </div>
     </div>
   </header>
@@ -53,11 +67,11 @@
     </section>
 
     <!-- VIEW 1: INPUT, SAMPEL & PEMBERSIHAN DATA -->
-    <section id="view-data" class="view-panel is-active section-gap">
+    <section id="view-data" class="view-panel is-active section-gap" aria-label="Input dan profil dataset">
       <div class="card">
         <h2>Input Dataset (.CSV, Sampel, atau Manual)</h2>
         <p class="muted">
-          Unggah file CSV (seperti <code>Automobile_data.csv</code>), muat dataset sampel ringan, atau masukkan deret angka dipisah koma/spasi. Nilai kosong atau <code>?</code> dibersihkan otomatis saat perhitungan.
+          Unggah file CSV (seperti <code>Automobile_data.csv</code> atau data UMKM), muat dataset sampel ringan, atau masukkan deret angka dipisah koma/spasi. Nilai kosong atau <code>?</code> dibersihkan otomatis saat perhitungan.
         </p>
 
         <div class="capacity-grid" aria-label="Panduan kapasitas data">
@@ -105,6 +119,7 @@
             <input
               id="manual-data-input"
               type="text"
+              autocomplete="off"
               placeholder="Contoh: 120, 135, ?, 142, 128, 150"
             />
             <button id="parse-manual-btn" type="button" class="btn btn-secondary">
@@ -116,18 +131,18 @@
           </div>
         </div>
 
-        <div id="dataset-summary" class="summary-bar">
+        <div id="dataset-summary" class="summary-bar" role="status" aria-live="polite">
           Belum ada dataset dimuat.
         </div>
 
-        <div id="column-profile-box" class="result-box compact-box">
+        <div id="column-profile-box" class="result-box compact-box" aria-live="polite">
           <span class="muted">Profil kualitas kolom akan muncul setelah data dimuat.</span>
         </div>
       </div>
     </section>
 
     <!-- VIEW 2: STATISTIKA DESKRIPTIF, HISTOGRAM & TRANSFORMASI -->
-    <section id="view-descriptive" class="view-panel section-gap" hidden>
+    <section id="view-descriptive" class="view-panel section-gap" aria-label="Statistika deskriptif dan transformasi data" hidden>
       <div class="card">
         <h2>Statistika Deskriptif &amp; Histogram</h2>
         <p class="muted">Menampilkan pemusatan, wilayah (range), deteksi outlier IQR, ragam/simpangan baku contoh (n - 1) maupun populasi (N), serta histogram frekuensi.</p>
@@ -149,8 +164,8 @@
             <table class="data-table">
               <thead>
                 <tr>
-                  <th>Metrik</th>
-                  <th>Nilai</th>
+                  <th scope="col">Metrik</th>
+                  <th scope="col">Nilai</th>
                 </tr>
               </thead>
               <tbody id="desc-result-body">
@@ -162,11 +177,11 @@
           </div>
 
           <div class="canvas-box">
-            <canvas id="histogram-canvas" width="500" height="320"></canvas>
+            <canvas id="histogram-canvas" width="500" height="320" aria-label="Grafik histogram frekuensi distribusi data"></canvas>
           </div>
         </div>
 
-        <div id="desc-guide-box" class="result-box compact-box">
+        <div id="desc-guide-box" class="result-box compact-box" aria-live="polite">
           <span class="muted">Catatan baca hasil akan tampil setelah perhitungan deskriptif dijalankan.</span>
         </div>
       </div>
@@ -196,17 +211,17 @@
           </button>
         </div>
 
-        <div id="transform-output" class="result-box">
+        <div id="transform-output" class="result-box" aria-live="polite">
           <span class="muted">Hasil transformasi akan muncul di sini.</span>
         </div>
       </div>
     </section>
 
     <!-- VIEW 3: KORELASI PEARSON, SCATTER PLOT & BAYESIAN -->
-    <section id="view-correlation" class="view-panel section-gap" hidden>
+    <section id="view-correlation" class="view-panel section-gap" aria-label="Korelasi Pearson dan analisis Bayesian" hidden>
       <div class="card">
         <h2>Korelasi Pearson &amp; Scatter Plot</h2>
-        <p class="muted">Bandingkan variabel independen (X) terhadap variabel dependen (Y), misalnya <code>engine-size</code> vs <code>price</code> atau <code>Stock</code> vs <code>Price</code>.</p>
+        <p class="muted">Bandingkan variabel independen (X) terhadap variabel dependen (Y), misalnya <code>MODAL</code> vs <code>OMSET</code> atau <code>engine-size</code> vs <code>price</code>.</p>
 
         <div class="controls-bar">
           <div class="field-group">
@@ -229,16 +244,16 @@
         </div>
 
         <div class="grid-2 correlation-grid">
-          <div id="corr-summary-box" class="result-box">
+          <div id="corr-summary-box" class="result-box" aria-live="polite">
             <p class="muted">Hasil korelasi Pearson, R², dan persamaan regresi akan tampil di sini.</p>
           </div>
 
           <div class="canvas-box">
-            <canvas id="scatter-canvas" width="500" height="320"></canvas>
+            <canvas id="scatter-canvas" width="500" height="320" aria-label="Grafik scatter plot dan garis regresi linear"></canvas>
           </div>
         </div>
 
-        <div id="corr-guide-box" class="result-box compact-box">
+        <div id="corr-guide-box" class="result-box compact-box" aria-live="polite">
           <span class="muted">Panduan interpretasi korelasi dan regresi akan tampil setelah analisis dijalankan.</span>
         </div>
       </div>
@@ -253,21 +268,21 @@
             <div class="form-grid-3">
               <div class="field-group">
                 <label for="bayes-prior">Prior P(A)</label>
-                <input id="bayes-prior" type="number" step="0.01" min="0" max="1" value="0.2" />
+                <input id="bayes-prior" type="number" inputmode="decimal" step="0.01" min="0" max="1" value="0.2" />
               </div>
               <div class="field-group">
                 <label for="bayes-likelihood">Likelihood P(B|A)</label>
-                <input id="bayes-likelihood" type="number" step="0.01" min="0" max="1" value="0.8" />
+                <input id="bayes-likelihood" type="number" inputmode="decimal" step="0.01" min="0" max="1" value="0.8" />
               </div>
               <div class="field-group">
                 <label for="bayes-evidence">Evidence P(B)</label>
-                <input id="bayes-evidence" type="number" step="0.01" min="0.0001" max="1" value="0.3" />
+                <input id="bayes-evidence" type="number" inputmode="decimal" step="0.01" min="0.0001" max="1" value="0.3" />
               </div>
             </div>
             <button id="run-bayes-btn" type="button" class="btn btn-secondary">
               Hitung Posterior P(A|B)
             </button>
-            <div id="bayes-result-box" class="result-box compact-box">
+            <div id="bayes-result-box" class="result-box compact-box" aria-live="polite">
               <span class="muted">Posterior P(A|B) akan tampil di sini.</span>
             </div>
           </div>
@@ -277,28 +292,73 @@
             <div class="form-grid-2">
               <div class="field-group">
                 <label for="beta-alpha">Prior Alpha (α)</label>
-                <input id="beta-alpha" type="number" step="0.5" min="0.1" value="5" />
+                <input id="beta-alpha" type="number" inputmode="decimal" step="0.5" min="0.1" value="5" />
               </div>
               <div class="field-group">
                 <label for="beta-beta">Prior Beta (β)</label>
-                <input id="beta-beta" type="number" step="0.5" min="0.1" value="5" />
+                <input id="beta-beta" type="number" inputmode="decimal" step="0.5" min="0.1" value="5" />
               </div>
               <div class="field-group">
                 <label for="binom-success">Jumlah Sukses (k)</label>
-                <input id="binom-success" type="number" step="1" min="0" value="1" />
+                <input id="binom-success" type="number" inputmode="numeric" step="1" min="0" value="1" />
               </div>
               <div class="field-group">
                 <label for="binom-trials">Jumlah Percobaan (n)</label>
-                <input id="binom-trials" type="number" step="1" min="1" value="5" />
+                <input id="binom-trials" type="number" inputmode="numeric" step="1" min="1" value="5" />
               </div>
             </div>
             <button id="run-beta-btn" type="button" class="btn btn-secondary">
               Perbarui Posterior p
             </button>
-            <div id="beta-result-box" class="result-box compact-box">
+            <div id="beta-result-box" class="result-box compact-box" aria-live="polite">
               <span class="muted">Posterior Beta(α', β') &amp; estimasi p akan tampil di sini.</span>
             </div>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- VIEW 4: SIMULASI TRANSAKSI BIG DATA -->
+    <section id="view-bigdata" class="view-panel section-gap" aria-label="Simulasi transaksi Big Data" hidden>
+      <div class="card">
+        <h2>Simulasi Transaksi Big Data</h2>
+        <p class="muted">
+          Jalankan simulasi pembuatan dan agregasi data transaksi (per kota, per kategori, dan pivot jumlah unit) langsung di browser lewat Pyodide.
+        </p>
+
+        <div class="controls-bar">
+          <div class="field-group">
+            <label for="bigdata-rows-input">Jumlah Baris Transaksi</label>
+            <input
+              id="bigdata-rows-input"
+              type="number"
+              inputmode="numeric"
+              step="1000"
+              min="1"
+              max="1000000"
+              value="10000"
+            />
+          </div>
+
+          <div class="field-group">
+            <label for="bigdata-threshold-input">Ambang Transaksi Besar (Rp)</label>
+            <input
+              id="bigdata-threshold-input"
+              type="number"
+              inputmode="numeric"
+              step="100000"
+              min="0"
+              value="2000000"
+            />
+          </div>
+
+          <button id="run-bigdata-sim-btn" type="button" class="btn btn-primary">
+            Jalankan Simulasi
+          </button>
+        </div>
+
+        <div id="bigdata-sim-result-box" class="result-box" role="status" aria-live="polite">
+          <span class="muted">Hasil simulasi transaksi Big Data akan tampil di sini.</span>
         </div>
       </div>
     </section>
